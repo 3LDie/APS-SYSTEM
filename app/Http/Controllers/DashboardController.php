@@ -24,7 +24,7 @@ class DashboardController extends Controller
         $totalCustomersCount = Customer::count();
 
         // Low Stock Products (15 units or fewer)
-        $lowStockProducts = Product::where('stock_quantity', '<=', 15)
+        $lowStockProducts = Product::where('stock_quantity', '<=', 500)
             ->orderBy('stock_quantity', 'asc')
             ->get();
 

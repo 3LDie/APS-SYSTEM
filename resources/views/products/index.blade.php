@@ -50,7 +50,7 @@
                                     </span>
                                 </td>
                                 <td class="p-4">
-                                    <span class="px-2.5 py-1 text-xs font-bold rounded-md {{ $product->stock_quantity <= ($product->reorder_level ?? 15) ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800' }}">
+                                    <span class="px-2.5 py-1 text-xs font-bold rounded-md {{ $product->stock_quantity <= ($product->reorder_level ?? 500) ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800' }}">
                                         {{ $product->stock_quantity }} units
                                     </span>
                                 </td>

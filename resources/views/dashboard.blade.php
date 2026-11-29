@@ -99,7 +99,7 @@
 
             @if($lowStockProducts->isEmpty())
                 <div class="p-6 text-center text-gray-500 text-sm">
-                    All newspaper varieties have healthy stock levels (above 15 units).
+                    All newspaper varieties have healthy stock levels (above 500 units).
                 </div>
             @else
                 <ul class="divide-y divide-gray-200">
