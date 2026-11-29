@@ -14,16 +14,28 @@ class OrderForm extends Component
     public $customers;
     public $products;
 
-    public $customer_id;
+    public $customer_name = '';
+    public $delivery_post_location = '';
+    public $contact_number = '';
     public $delivery_date;
     public $items = [];
 
     public function mount()
     {
-        $this->customers = Customer::all();
+        $this->customers = Customer::orderBy('name')->get();
         $this->products = Product::all();
         $this->delivery_date = date('Y-m-d');
         $this->addItemRow();
+    }
+
+    public function updatedCustomerName($value)
+    {
+        $existing = Customer::where('name', trim($value))->first();
+
+        if ($existing) {
+            $this->delivery_post_location = $existing->delivery_post_location;
+            $this->contact_number = $existing->contact_number ?? '';
+        }
     }
 
     public function addItemRow()
@@ -40,7 +52,9 @@ class OrderForm extends Component
     public function submitOrder()
     {
         $this->validate([
-            'customer_id' => 'required',
+            'customer_name' => 'required|string|max:255',
+            'delivery_post_location' => 'required|string|max:255',
+            'contact_number' => 'nullable|string|max:50',
             'delivery_date' => 'required|date',
             'items.*.product_id' => 'required',
             'items.*.quantity' => 'required|integer|min:1',
@@ -49,10 +63,25 @@ class OrderForm extends Component
         try {
             DB::beginTransaction();
 
+            $customer = Customer::firstOrCreate(
+                ['name' => trim($this->customer_name)],
+                [
+                    'delivery_post_location' => trim($this->delivery_post_location),
+                    'contact_number' => $this->contact_number ? trim($this->contact_number) : null,
+                ]
+            );
+
+            if (!$customer->wasRecentlyCreated) {
+                $customer->update([
+                    'delivery_post_location' => trim($this->delivery_post_location),
+                    'contact_number' => $this->contact_number ? trim($this->contact_number) : $customer->contact_number,
+                ]);
+            }
+
             $totalAmount = 0;
 
             $order = Order::create([
-                'customer_id' => $this->customer_id,
+                'customer_id' => $customer->id,
                 'order_date' => now(),
                 'delivery_date' => $this->delivery_date,
                 'status' => 'Pending',

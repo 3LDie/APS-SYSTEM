@@ -2,14 +2,20 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
 {
-    protected $fillable = ['name', 'contact_number', 'delivery_post_location'];
+    use HasFactory;
 
-    public function orders(): HasMany
+    protected $fillable = [
+        'name',
+        'delivery_post_location',
+        'contact_number',
+    ];
+
+    public function orders()
     {
         return $this->hasMany(Order::class);
     }

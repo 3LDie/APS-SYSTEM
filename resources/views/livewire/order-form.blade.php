@@ -1,5 +1,8 @@
 <div class="max-w-4xl mx-auto p-6 bg-white shadow-md rounded-lg">
-    <h2 class="text-2xl font-bold mb-6 text-gray-800">Newspaper Distribution: Record Farmer Order</h2>
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Newspaper Distribution: Record Farmer Order</h2>
+        <a href="/orders" class="text-sm text-gray-600 hover:text-gray-900 font-semibold">&larr; Back to Orders</a>
+    </div>
 
     @if (session()->has('success'))
         <div class="mb-4 p-4 bg-green-100 text-green-700 rounded-lg">
@@ -14,23 +17,59 @@
     @endif
 
     <form wire:submit.prevent="submitOrder">
-        <!-- Customer Selection -->
-        <div class="mb-4">
-            <label class="block text-gray-700 font-semibold mb-2">Farmer / Customer</label>
-            <select wire:model="customer_id" class="w-full border-gray-300 rounded-lg shadow-sm p-2 border">
-                <option value="">Select Farmer Post...</option>
-                @foreach($customers as $customer)
-                    <option value="{{ $customer->id }}">{{ $customer->name }} ({{ $customer->delivery_post_location }})</option>
-                @endforeach
-            </select>
-            @error('customer_id') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+        <!-- Fillable Farmer / Customer & Delivery Post -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+                <label class="block text-gray-700 font-semibold mb-2">Farmer / Customer Name</label>
+                <input
+                    type="text"
+                    list="farmerSuggestions"
+                    wire:model.live="customer_name"
+                    placeholder="Type or select farmer name..."
+                    class="w-full border-gray-300 rounded-lg shadow-sm p-2 border focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                <datalist id="farmerSuggestions">
+                    @foreach($customers as $customer)
+                        <option value="{{ $customer->name }}">{{ $customer->delivery_post_location }}</option>
+                    @endforeach
+                </datalist>
+                @error('customer_name') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-semibold mb-2">Delivery Post / Location</label>
+                <input
+                    type="text"
+                    wire:model="delivery_post_location"
+                    placeholder="e.g. Km. 5 Post A or Trading Post Shed 3"
+                    class="w-full border-gray-300 rounded-lg shadow-sm p-2 border focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                @error('delivery_post_location') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+            </div>
         </div>
 
-        <!-- Delivery Date -->
-        <div class="mb-6">
-            <label class="block text-gray-700 font-semibold mb-2">Target Delivery Date</label>
-            <input type="date" wire:model="delivery_date" class="w-full border-gray-300 rounded-lg shadow-sm p-2 border">
-            @error('delivery_date') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+        <!-- Optional Contact Number & Target Delivery Date -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div>
+                <label class="block text-gray-700 font-semibold mb-2">Contact Number <span class="text-gray-400 font-normal text-sm">(Optional)</span></label>
+                <input
+                    type="text"
+                    wire:model="contact_number"
+                    placeholder="e.g. 09171234567"
+                    class="w-full border-gray-300 rounded-lg shadow-sm p-2 border focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                @error('contact_number') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-semibold mb-2">Target Delivery Date</label>
+                <input
+                    type="date"
+                    wire:model="delivery_date"
+                    class="w-full border-gray-300 rounded-lg shadow-sm p-2 border focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                @error('delivery_date') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+            </div>
         </div>
 
         <!-- Dynamic Order Items -->
