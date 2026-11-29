@@ -101,7 +101,12 @@
                 <h3 class="text-lg font-bold text-gray-800">Past Stock Procurement History</h3>
                 <p class="text-xs text-gray-500">Audit log of all supplier deliveries and inventory replenishments.</p>
             </div>
-            <span class="text-xs font-semibold text-gray-500">Showing latest {{ $procurements->count() }} logs</span>
+            <div class="flex items-center space-x-4">
+                <span class="text-xs font-semibold text-gray-500">Showing latest {{ $procurements->count() }} logs</span>
+                <a href="{{ route('exports.procurements') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition">
+                    📥 Export History CSV
+                </a>
+            </div>
         </div>
 
         <div class="overflow-x-auto">

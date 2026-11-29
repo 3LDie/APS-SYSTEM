@@ -5,19 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Customer;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        // Key Operational Metrics
-        $totalCollectibles = Order::where('payment_status', 'Unpaid')
+        // Remaining collectible balance across Unpaid and Partial orders (excluding Cancelled)
+        $totalCollectibles = Order::whereIn('payment_status', ['Unpaid', 'Partial'])
             ->where('status', '!=', 'Cancelled')
-            ->sum('total_amount');
+            ->sum(DB::raw('total_amount - amount_paid'));
 
-        $totalCollected = Order::where('payment_status', 'Paid')
-            ->where('status', '!=', 'Cancelled')
-            ->sum('total_amount');
+        // Actual cash collected across all non-cancelled orders (Paid + Partial installments)
+        $totalCollected = Order::where('status', '!=', 'Cancelled')
+            ->sum('amount_paid');
 
         $pendingDeliveriesCount = Order::where('status', 'Pending')->count();
         $totalCustomersCount = Customer::count();

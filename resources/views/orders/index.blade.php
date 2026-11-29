@@ -7,11 +7,16 @@
         <div class="flex justify-between items-center mb-6">
             <div>
                 <h1 class="text-3xl font-bold text-gray-800">Farmer Orders & Distribution History</h1>
-                <p class="text-sm text-gray-500 mt-1">Manage delivery statuses, upload payment slips, and print official receipts.</p>
+                <p class="text-sm text-gray-500 mt-1">Manage delivery statuses, record partial/full payments, upload slips, and print official receipts.</p>
             </div>
-            <a href="/order-form" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg shadow-sm transition">
-                + Record New Order
-            </a>
+            <div class="flex items-center space-x-3">
+                <a href="{{ route('exports.orders') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow-sm transition">
+                    📥 Export Orders CSV
+                </a>
+                <a href="/order-form" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg shadow-sm transition">
+                    + Record New Order
+                </a>
+            </div>
         </div>
 
         @if (session('success'))
@@ -38,7 +43,7 @@
                             <th class="p-4 align-middle">Order ID</th>
                             <th class="p-4 align-middle">Farmer / Post</th>
                             <th class="p-4 align-middle">Items Ordered</th>
-                            <th class="p-4 align-middle">Total Amount</th>
+                            <th class="p-4 align-middle">Total & Balance</th>
                             <th class="p-4 align-middle">Payment & Proof</th>
                             <th class="p-4 align-middle">Delivery Date</th>
                             <th class="p-4 align-middle">Manage Status</th>
@@ -68,9 +73,17 @@
                                     </ul>
                                 </td>
 
-                                <!-- Total Amount -->
-                                <td class="p-4 font-bold text-gray-900 align-middle whitespace-nowrap">
-                                    ₱{{ number_format($order->total_amount, 2) }}
+                                <!-- Total Amount & Partial Balance -->
+                                <td class="p-4 align-middle whitespace-nowrap">
+                                    <div class="font-bold text-gray-900">₱{{ number_format($order->total_amount, 2) }}</div>
+                                    @if($order->payment_status === 'Partial')
+                                        <div class="text-xs text-green-700 font-semibold mt-0.5">
+                                            Paid: ₱{{ number_format($order->amount_paid, 2) }}
+                                        </div>
+                                        <div class="text-xs text-red-600 font-bold">
+                                            Bal: ₱{{ number_format($order->balance, 2) }}
+                                        </div>
+                                    @endif
                                 </td>
 
                                 <!-- Payment Status & Proof Upload / Link -->
@@ -82,10 +95,10 @@
                                         </span>
 
                                         <button type="button"
-                                            onclick="openPaymentModal({{ $order->id }}, '{{ $order->status }}', '{{ $order->payment_status }}')"
+                                            onclick="openPaymentModal({{ $order->id }}, '{{ $order->status }}', '{{ $order->payment_status }}', {{ $order->total_amount }}, {{ $order->amount_paid }})"
                                             class="text-xs bg-blue-50 text-blue-700 border border-blue-200 font-semibold px-2.5 py-1 rounded-md hover:bg-blue-100 transition inline-flex items-center space-x-1 whitespace-nowrap">
                                             <span>📷</span>
-                                            <span>{{ $order->proof_of_payment_path ? 'Update Proof' : 'Upload Proof' }}</span>
+                                            <span>{{ $order->proof_of_payment_path ? 'Update Payment' : 'Record Payment' }}</span>
                                         </button>
                                     </div>
 
@@ -103,9 +116,9 @@
                                 <!-- Delivery Date -->
                                 <td class="p-4 text-gray-600 align-middle whitespace-nowrap">{{ $order->delivery_date }}</td>
 
-                                <!-- Inline Status Update -->
+                                <!-- Inline Status Update + Partial Amount Box -->
                                 <td class="p-4 align-middle">
-                                    <form action="{{ route('orders.updateStatus', $order->id) }}" method="POST" class="flex items-center space-x-2">
+                                    <form action="{{ route('orders.updateStatus', $order->id) }}" method="POST" class="flex flex-wrap items-center gap-2">
                                         @csrf
                                         @method('PATCH')
                                         <select name="status" class="border border-gray-300 rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -114,11 +127,26 @@
                                             <option value="Delivered" {{ $order->status === 'Delivered' ? 'selected' : '' }}>Delivered</option>
                                             <option value="Cancelled" {{ $order->status === 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
                                         </select>
-                                        <select name="payment_status" class="border border-gray-300 rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <select name="payment_status"
+                                                onchange="toggleInlinePartialInput(this, 'inline-partial-{{ $order->id }}')"
+                                                class="border border-gray-300 rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                                             <option value="Unpaid" {{ $order->payment_status === 'Unpaid' ? 'selected' : '' }}>Unpaid</option>
                                             <option value="Partial" {{ $order->payment_status === 'Partial' ? 'selected' : '' }}>Partial</option>
                                             <option value="Paid" {{ $order->payment_status === 'Paid' ? 'selected' : '' }}>Paid</option>
                                         </select>
+
+                                        <div id="inline-partial-{{ $order->id }}" class="{{ $order->payment_status === 'Partial' ? 'flex' : 'hidden' }} items-center">
+                                            <input type="number"
+                                                   step="0.01"
+                                                   min="0"
+                                                   max="{{ $order->total_amount }}"
+                                                   name="amount_paid"
+                                                   value="{{ $order->amount_paid > 0 ? $order->amount_paid : '' }}"
+                                                   placeholder="₱ Paid"
+                                                   title="Enter Partial Amount Paid (₱)"
+                                                   class="w-24 border border-amber-400 bg-amber-50 rounded-md px-2 py-1.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                        </div>
+
                                         <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-1.5 rounded-md text-xs transition whitespace-nowrap">
                                             Update
                                         </button>
@@ -145,11 +173,11 @@
         </div>
     </div>
 
-    <!-- Proof of Payment Upload Modal -->
+    <!-- Payment & Proof of Payment Modal -->
     <div id="paymentProofModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden items-center justify-center z-50">
         <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h3 id="modalOrderTitle" class="text-lg font-bold text-gray-800">Upload Proof of Payment</h3>
+                <h3 id="modalOrderTitle" class="text-lg font-bold text-gray-800">Record Payment</h3>
                 <button type="button" onclick="closePaymentModal()" class="text-gray-400 hover:text-gray-600 font-bold text-xl">&times;</button>
             </div>
 
@@ -167,6 +195,14 @@
                     </select>
                 </div>
 
+                <div class="mb-4">
+                    <label for="modalAmountPaid" class="block text-sm font-semibold text-gray-700 mb-1.5">
+                        Amount Paid (₱) <span id="modalTotalHint" class="text-xs font-normal text-gray-500"></span>
+                    </label>
+                    <input type="number" step="0.01" min="0" name="amount_paid" id="modalAmountPaid"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
                 <div class="mb-6">
                     <label for="proof_of_payment" class="block text-sm font-semibold text-gray-700 mb-1.5">Payment Slip / Receipt Image (JPG, PNG, WEBP)</label>
                     <input type="file" name="proof_of_payment" id="proof_of_payment" accept="image/*"
@@ -178,7 +214,7 @@
                         Cancel
                     </button>
                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-lg text-sm transition">
-                        Save Payment Proof
+                        Save Payment
                     </button>
                 </div>
             </form>
@@ -186,17 +222,41 @@
     </div>
 
     <script>
-        function openPaymentModal(orderId, currentStatus, currentPaymentStatus) {
+        function toggleInlinePartialInput(selectEl, wrapperId) {
+            const wrapper = document.getElementById(wrapperId);
+            const input = wrapper.querySelector('input');
+
+            if (selectEl.value === 'Partial') {
+                wrapper.classList.remove('hidden');
+                wrapper.classList.add('flex');
+                input.focus();
+            } else {
+                wrapper.classList.add('hidden');
+                wrapper.classList.remove('flex');
+            }
+        }
+
+        function openPaymentModal(orderId, currentStatus, currentPaymentStatus, totalAmount, amountPaid) {
             const modal = document.getElementById('paymentProofModal');
             const form = document.getElementById('paymentProofForm');
             const title = document.getElementById('modalOrderTitle');
             const statusInput = document.getElementById('modalDeliveryStatus');
             const paymentSelect = document.getElementById('modalPaymentStatus');
+            const amountInput = document.getElementById('modalAmountPaid');
+            const totalHint = document.getElementById('modalTotalHint');
 
             form.action = `/orders/${orderId}/status`;
-            title.textContent = `Upload Payment Proof — Order #${orderId}`;
+            title.textContent = `Record Payment — Order #${orderId}`;
             statusInput.value = currentStatus;
             paymentSelect.value = currentPaymentStatus === 'Unpaid' ? 'Paid' : currentPaymentStatus;
+            amountInput.max = totalAmount;
+            amountInput.value = currentPaymentStatus === 'Unpaid' ? totalAmount : amountPaid;
+            totalHint.textContent = `(Order Total: ₱${Number(totalAmount).toFixed(2)})`;
+
+            paymentSelect.onchange = function () {
+                if (this.value === 'Paid') amountInput.value = totalAmount;
+                if (this.value === 'Unpaid') amountInput.value = 0;
+            };
 
             modal.classList.remove('hidden');
             modal.classList.add('flex');

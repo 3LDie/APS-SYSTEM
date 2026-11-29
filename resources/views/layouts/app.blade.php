@@ -24,7 +24,7 @@
                     </a>
                 </div>
 
-                <!-- Navigation Links -->
+                <!-- Navigation Links & Staff Controls -->
                 <div class="flex items-center space-x-2">
                     <a href="/dashboard" 
                        class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('dashboard') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
@@ -46,6 +46,20 @@
                        class="ml-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-semibold shadow-sm transition">
                         + New Order
                     </a>
+
+                    @auth
+                        <div class="ml-4 pl-4 border-l border-slate-700 flex items-center space-x-3">
+                            <span class="text-xs font-semibold text-slate-300 hidden md:inline">
+                                👤 {{ Auth::user()->name }}
+                            </span>
+                            <form method="POST" action="{{ route('logout') }}" class="inline">
+                                @csrf
+                                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-md shadow-sm transition">
+                                    Logout
+                                </button>
+                            </form>
+                        </div>
+                    @endauth
                 </div>
             </div>
         </div>

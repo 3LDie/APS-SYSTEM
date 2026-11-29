@@ -97,8 +97,19 @@
             <tfoot>
                 <tr class="bg-gray-50 font-bold text-base">
                     <td colspan="4" class="p-3 border text-right text-gray-700">TOTAL AMOUNT DUE:</td>
-                    <td class="p-3 border text-right text-green-700">₱{{ number_format($order->total_amount, 2) }}</td>
+                    <td class="p-3 border text-right text-gray-900">₱{{ number_format($order->total_amount, 2) }}</td>
                 </tr>
+
+                @if($order->payment_status === 'Partial')
+                    <tr class="bg-white font-semibold text-sm">
+                        <td colspan="4" class="p-2.5 border text-right text-green-700">AMOUNT PAID:</td>
+                        <td class="p-2.5 border text-right text-green-700">₱{{ number_format($order->amount_paid, 2) }}</td>
+                    </tr>
+                    <tr class="bg-red-50 font-bold text-base">
+                        <td colspan="4" class="p-3 border text-right text-red-700">REMAINING BALANCE:</td>
+                        <td class="p-3 border text-right text-red-700">₱{{ number_format($order->balance, 2) }}</td>
+                    </tr>
+                @endif
             </tfoot>
         </table>
 
