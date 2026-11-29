@@ -20,9 +20,11 @@ Route::middleware(['auth'])->group(function () {
     // Executive Overview Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Inventory Management Routes
-    Route::get('/products', [ProductController::class, 'index']);
-    Route::patch('/products/{product}', [ProductController::class, 'updateStock'])->name('products.update');
+    // Inventory Management Routes (List, Add, Edit, Remove)
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::patch('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
     // Customer Verification Route
     Route::get('/customers', function () {
