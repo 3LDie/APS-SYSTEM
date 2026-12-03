@@ -88,7 +88,7 @@
                                     </ul>
                                 </td>
 
-                                <!-- Total Amount & Partial Balance -->
+                                <!-- Total Amount & Remaining Balance -->
                                 <td class="p-4 align-middle whitespace-nowrap">
                                     <div class="font-bold text-gray-900">₱{{ number_format($order->total_amount, 2) }}</div>
                                     @if($order->payment_status === 'Partial')
@@ -96,6 +96,10 @@
                                             Paid: ₱{{ number_format($order->amount_paid, 2) }}
                                         </div>
                                         <div class="text-xs text-red-600 font-bold">
+                                            Bal: ₱{{ number_format($order->balance, 2) }}
+                                        </div>
+                                    @elseif($order->payment_status === 'Unpaid')
+                                        <div class="text-xs text-red-600 font-bold mt-0.5">
                                             Bal: ₱{{ number_format($order->balance, 2) }}
                                         </div>
                                     @endif
@@ -110,7 +114,7 @@
                                         </span>
 
                                         <button type="button"
-                                            onclick="openPaymentModal({{ $order->id }}, '{{ $order->status }}', '{{ $order->payment_status }}', {{ $order->total_amount }}, {{ $order->amount_paid }})"
+                                            onclick="openPaymentModal({{ $order->id }}, '{{ $order->status }}', '{{ $order->payment_status }}', {{ $order->total_amount }}, {{ (float) ($order->amount_paid ?? 0) }})"
                                             class="text-xs bg-blue-50 text-blue-700 border border-blue-200 font-semibold px-2.5 py-1 rounded-md hover:bg-blue-100 transition inline-flex items-center space-x-1 whitespace-nowrap">
                                             <span>📷</span>
                                             @if(auth()->user()->isAdmin())
@@ -291,9 +295,9 @@
             statusInput.value = currentStatus;
 
             if (paymentSelect && amountInput && totalHint) {
-                paymentSelect.value = currentPaymentStatus === 'Unpaid' ? 'Paid' : currentPaymentStatus;
+                paymentSelect.value = currentPaymentStatus;
                 amountInput.max = totalAmount;
-                amountInput.value = currentPaymentStatus === 'Unpaid' ? totalAmount : amountPaid;
+                amountInput.value = amountPaid;
                 totalHint.textContent = `(Order Total: ₱${Number(totalAmount).toFixed(2)})`;
 
                 paymentSelect.onchange = function () {

@@ -112,35 +112,48 @@ class OrderController extends Controller
     {
         $isAdmin = $request->user()->isAdmin();
         $previousStatus = $order->status;
+        $totalAmount = (float) $order->total_amount;
 
         $validated = $request->validate([
             'status' => 'required|in:Pending,Picked Up,Delivered,Cancelled',
             'payment_status' => $isAdmin ? 'required|in:Unpaid,Partial,Paid' : 'nullable|in:Unpaid,Partial,Paid',
-            'amount_paid' => 'nullable|numeric|min:0|max:' . $order->total_amount,
+            'amount_paid' => 'nullable|numeric|min:0|max:' . $totalAmount,
             'proof_of_payment' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
         ]);
 
         // Preserve existing payment figures by default (Staff cannot alter payments)
         $paymentStatus = $order->payment_status;
-        $amountPaid = (float) $order->amount_paid;
+        $amountPaid = (float) ($order->amount_paid ?? 0);
 
         // Only Admin can modify payment status or peso amount paid
         if ($isAdmin && isset($validated['payment_status'])) {
-            $paymentStatus = $validated['payment_status'];
+            $requestedPaymentStatus = $validated['payment_status'];
 
-            if ($paymentStatus === 'Paid') {
-                $amountPaid = (float) $order->total_amount;
-            } elseif ($paymentStatus === 'Unpaid') {
-                $amountPaid = 0;
-            } elseif ($request->filled('amount_paid')) {
-                $amountPaid = (float) $validated['amount_paid'];
-
-                if ($amountPaid >= (float) $order->total_amount) {
+            if ($requestedPaymentStatus === 'Unpaid') {
+                $paymentStatus = 'Unpaid';
+                $amountPaid = 0.0;
+            } elseif ($requestedPaymentStatus === 'Paid') {
+                // If an explicit amount_paid was submitted and is less than total, keep it accurate instead of falsely marking Paid
+                if ($request->filled('amount_paid') && (float) $validated['amount_paid'] < $totalAmount) {
+                    $amountPaid = max(0.0, (float) $validated['amount_paid']);
+                    $paymentStatus = $amountPaid > 0 ? 'Partial' : 'Unpaid';
+                } else {
                     $paymentStatus = 'Paid';
-                    $amountPaid = (float) $order->total_amount;
+                    $amountPaid = $totalAmount;
+                }
+            } elseif ($requestedPaymentStatus === 'Partial') {
+                $amountPaid = $request->filled('amount_paid')
+                    ? (float) $validated['amount_paid']
+                    : $amountPaid;
+
+                if ($amountPaid >= $totalAmount) {
+                    $paymentStatus = 'Paid';
+                    $amountPaid = $totalAmount;
                 } elseif ($amountPaid <= 0) {
                     $paymentStatus = 'Unpaid';
-                    $amountPaid = 0;
+                    $amountPaid = 0.0;
+                } else {
+                    $paymentStatus = 'Partial';
                 }
             }
         }
@@ -175,6 +188,8 @@ class OrderController extends Controller
             'proof_of_payment_path' => $imagePath,
         ]);
 
+        $balance = round(max(0, $totalAmount - $amountPaid), 2);
+
         // Send automated SMS alert when status changes to Picked Up or Delivered
         if ($validated['status'] !== $previousStatus) {
             $order->load('customer');
@@ -187,8 +202,10 @@ class OrderController extends Controller
                         "APS Distribution: Hi {$order->customer->name}, your Order #{$order->id} is now OUT FOR DELIVERY with {$request->user()->name}."
                     );
                 } elseif ($validated['status'] === 'Delivered') {
-                    $balance = max(0, (float) $order->total_amount - $amountPaid);
-                    $balanceText = $balance > 0 ? ' Remaining balance: PHP ' . number_format($balance, 2) . '.' : ' Fully paid.';
+                    $balanceText = ($balance > 0 || $paymentStatus !== 'Paid')
+                        ? ' Remaining balance: PHP ' . number_format($balance, 2) . '.'
+                        : ' Fully paid.';
+
                     $sms->send(
                         $phone,
                         "APS Distribution: Hi {$order->customer->name}, your Order #{$order->id} has been DELIVERED by {$request->user()->name}.{$balanceText} Thank you!"
@@ -203,8 +220,6 @@ class OrderController extends Controller
                 "Order #{$order->id} delivery status updated to {$validated['status']}."
             );
         }
-
-        $balance = max(0, (float) $order->total_amount - $amountPaid);
 
         return redirect('/orders')->with(
             'success',
