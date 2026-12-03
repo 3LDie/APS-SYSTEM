@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Services\SemaphoreSmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +15,7 @@ class OrderController extends Controller
     // Display a list of orders
     public function index()
     {
-        $orders = Order::with(['customer', 'orderItems.product'])->latest()->get();
+        $orders = Order::with(['customer', 'orderItems.product', 'deliveredBy'])->latest()->get();
 
         if (request()->wantsJson()) {
             return response()->json($orders);
@@ -24,7 +25,7 @@ class OrderController extends Controller
     }
 
     // Store a new order placed by a farmer
-    public function store(Request $request)
+    public function store(Request $request, SemaphoreSmsService $sms)
     {
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
@@ -73,10 +74,23 @@ class OrderController extends Controller
 
             DB::commit();
 
+            // Send automated SMS confirmation to the farmer
+            $order->load('customer');
+            $phone = $order->customer->phone_number ?? $order->customer->contact_number ?? $order->customer->phone ?? null;
+
+            if ($phone) {
+                $formattedTotal = number_format($totalAmount, 2);
+                $formattedDate = \Carbon\Carbon::parse($order->delivery_date)->format('M d, Y');
+                $sms->send(
+                    $phone,
+                    "APS Distribution: Hi {$order->customer->name}, your Order #{$order->id} (Total: PHP {$formattedTotal}) is confirmed for delivery on {$formattedDate}. Thank you!"
+                );
+            }
+
             if (request()->wantsJson()) {
                 return response()->json([
                     'message' => 'Order successfully created and inventory updated!',
-                    'order' => $order->load('orderItems.product', 'customer')
+                    'order' => $order->load('orderItems.product', 'customer'),
                 ], 201);
             }
 
@@ -94,9 +108,10 @@ class OrderController extends Controller
     }
 
     // Update order status, payment status, partial amount paid, and optional proof of payment slip
-    public function updateStatus(Request $request, Order $order)
+    public function updateStatus(Request $request, Order $order, SemaphoreSmsService $sms)
     {
         $isAdmin = $request->user()->isAdmin();
+        $previousStatus = $order->status;
 
         $validated = $request->validate([
             'status' => 'required|in:Pending,Picked Up,Delivered,Cancelled',
@@ -139,12 +154,48 @@ class OrderController extends Controller
             $imagePath = $request->file('proof_of_payment')->store('payment-proofs', 'public');
         }
 
+        // Delivery Rider Accountability: Record who marked it Delivered and when
+        $deliveredBy = $order->delivered_by;
+        $deliveredAt = $order->delivered_at;
+
+        if ($validated['status'] === 'Delivered' && $previousStatus !== 'Delivered') {
+            $deliveredBy = $request->user()->id;
+            $deliveredAt = now();
+        } elseif ($validated['status'] !== 'Delivered') {
+            $deliveredBy = null;
+            $deliveredAt = null;
+        }
+
         $order->update([
             'status' => $validated['status'],
+            'delivered_by' => $deliveredBy,
+            'delivered_at' => $deliveredAt,
             'payment_status' => $paymentStatus,
             'amount_paid' => $amountPaid,
             'proof_of_payment_path' => $imagePath,
         ]);
+
+        // Send automated SMS alert when status changes to Picked Up or Delivered
+        if ($validated['status'] !== $previousStatus) {
+            $order->load('customer');
+            $phone = $order->customer->phone_number ?? $order->customer->contact_number ?? $order->customer->phone ?? null;
+
+            if ($phone) {
+                if ($validated['status'] === 'Picked Up') {
+                    $sms->send(
+                        $phone,
+                        "APS Distribution: Hi {$order->customer->name}, your Order #{$order->id} is now OUT FOR DELIVERY with {$request->user()->name}."
+                    );
+                } elseif ($validated['status'] === 'Delivered') {
+                    $balance = max(0, (float) $order->total_amount - $amountPaid);
+                    $balanceText = $balance > 0 ? ' Remaining balance: PHP ' . number_format($balance, 2) . '.' : ' Fully paid.';
+                    $sms->send(
+                        $phone,
+                        "APS Distribution: Hi {$order->customer->name}, your Order #{$order->id} has been DELIVERED by {$request->user()->name}.{$balanceText} Thank you!"
+                    );
+                }
+            }
+        }
 
         if (! $isAdmin) {
             return redirect('/orders')->with(

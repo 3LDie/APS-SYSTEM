@@ -132,8 +132,18 @@
                                     @endif
                                 </td>
 
-                                <!-- Delivery Date -->
-                                <td class="p-4 text-gray-600 align-middle whitespace-nowrap">{{ $order->delivery_date }}</td>
+                                <!-- Delivery Date & Rider Attribution -->
+                                <td class="p-4 text-gray-600 align-middle whitespace-nowrap">
+                                    <div>{{ $order->delivery_date }}</div>
+                                    @if($order->status === 'Delivered' && $order->deliveredBy)
+                                        <div class="mt-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-block">
+                                            🚚 Delivered by {{ $order->deliveredBy->name }}
+                                            @if($order->delivered_at)
+                                                <span class="text-emerald-600 font-normal">({{ $order->delivered_at->format('M d, g:i A') }})</span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </td>
 
                                 <!-- Inline Status Update + Admin-Only Partial Amount Box -->
                                 <td class="p-4 align-middle">

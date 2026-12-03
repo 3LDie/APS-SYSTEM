@@ -47,6 +47,10 @@
                            class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('products*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                             Inventory
                         </a>
+                        <a href="{{ route('staff.index') }}" 
+                           class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('staff*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            Staff
+                        </a>
                         <a href="/order-form" 
                            class="ml-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-semibold shadow-sm transition">
                             + New Order

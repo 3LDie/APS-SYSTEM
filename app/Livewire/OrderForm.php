@@ -6,6 +6,8 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Services\SemaphoreSmsService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
@@ -49,7 +51,7 @@ class OrderForm extends Component
         $this->items = array_values($this->items);
     }
 
-    public function submitOrder()
+    public function submitOrder(SemaphoreSmsService $smsService)
     {
         $this->validate([
             'customer_name' => 'required|string|max:255',
@@ -112,6 +114,14 @@ class OrderForm extends Component
             $order->update(['total_amount' => $totalAmount]);
 
             DB::commit();
+
+            if (!empty($customer->contact_number)) {
+                $formattedDate = Carbon::parse($order->delivery_date)->format('M d, Y');
+                $formattedTotal = number_format($totalAmount, 2);
+                $message = "APS Distribution: Hi {$customer->name}, your Order #{$order->id} (Total: PHP {$formattedTotal}) is confirmed for delivery on {$formattedDate}.";
+
+                $smsService->send($customer->contact_number, $message);
+            }
 
             session()->flash('success', 'Order successfully placed and inventory updated!');
             return redirect()->to('/orders');

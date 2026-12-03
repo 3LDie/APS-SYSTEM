@@ -1,17 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Delivery & Dispatch Log - Newspaper Distribution')
+@section('title', 'Delivery & Dispatch Log - APS Distribution')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-6">
     <div class="flex justify-between items-center mb-6">
         <div>
             <h1 class="text-3xl font-bold text-gray-800">Delivery & Dispatch Log</h1>
-            <p class="text-sm text-gray-500 mt-1">Track daily dispatch schedules, farmer locations, and delivery statuses.</p>
+            <p class="text-sm text-gray-500 mt-1">Track daily dispatch schedules, farmer locations, delivery riders, and drop-off statuses.</p>
         </div>
         <div class="space-x-3">
             <a href="/orders" class="bg-gray-600 text-white px-4 py-2 rounded-lg shadow hover:bg-gray-700 font-semibold text-sm">Manage Orders</a>
-            <a href="/order-form" class="bg-blue-600 text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 font-semibold text-sm">+ Record New Order</a>
+            @if(auth()->user()->isAdmin())
+                <a href="/order-form" class="bg-blue-600 text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 font-semibold text-sm">+ Record New Order</a>
+            @endif
         </div>
     </div>
 
@@ -45,7 +47,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Farmer / Customer</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Drop-off Post / Location</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dispatched Items</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status & Rider</th>
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
@@ -74,6 +76,15 @@
                                     {{ $delivery->status == 'Delivered' ? 'bg-green-100 text-green-800' : ($delivery->status == 'Cancelled' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800') }}">
                                     {{ $delivery->status }}
                                 </span>
+
+                                @if($delivery->status === 'Delivered' && $delivery->deliveredBy)
+                                    <div class="mt-1.5 text-xs text-gray-600">
+                                        <span class="font-semibold text-emerald-700">🚚 {{ $delivery->deliveredBy->name }}</span>
+                                        @if($delivery->delivered_at)
+                                            <span class="block text-[11px] text-gray-400">{{ $delivery->delivered_at->format('M d, Y g:i A') }}</span>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

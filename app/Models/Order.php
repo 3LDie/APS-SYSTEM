@@ -16,8 +16,14 @@ class Order extends Model
         'total_amount',
         'amount_paid',
         'status',
+        'delivered_by',
+        'delivered_at',
         'payment_status',
         'proof_of_payment_path',
+    ];
+
+    protected $casts = [
+        'delivered_at' => 'datetime',
     ];
 
     public function getBalanceAttribute(): float
@@ -33,5 +39,10 @@ class Order extends Model
     public function orderItems()
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function deliveredBy()
+    {
+        return $this->belongsTo(User::class, 'delivered_by');
     }
 }

@@ -8,8 +8,8 @@ class DeliveryLogController extends Controller
 {
     public function index()
     {
-        // Fetch all orders with customer and item relations, ordered by delivery date
-        $deliveries = Order::with(['customer', 'orderItems.product'])
+        // Fetch all orders with customer, item, and rider relations, ordered by delivery date
+        $deliveries = Order::with(['customer', 'orderItems.product', 'deliveredBy'])
             ->orderBy('delivery_date', 'desc')
             ->get();
 
