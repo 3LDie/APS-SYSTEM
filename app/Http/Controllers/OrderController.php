@@ -96,29 +96,37 @@ class OrderController extends Controller
     // Update order status, payment status, partial amount paid, and optional proof of payment slip
     public function updateStatus(Request $request, Order $order)
     {
+        $isAdmin = $request->user()->isAdmin();
+
         $validated = $request->validate([
             'status' => 'required|in:Pending,Picked Up,Delivered,Cancelled',
-            'payment_status' => 'required|in:Unpaid,Partial,Paid',
+            'payment_status' => $isAdmin ? 'required|in:Unpaid,Partial,Paid' : 'nullable|in:Unpaid,Partial,Paid',
             'amount_paid' => 'nullable|numeric|min:0|max:' . $order->total_amount,
             'proof_of_payment' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
         ]);
 
-        $paymentStatus = $validated['payment_status'];
+        // Preserve existing payment figures by default (Staff cannot alter payments)
+        $paymentStatus = $order->payment_status;
         $amountPaid = (float) $order->amount_paid;
 
-        if ($paymentStatus === 'Paid') {
-            $amountPaid = (float) $order->total_amount;
-        } elseif ($paymentStatus === 'Unpaid') {
-            $amountPaid = 0;
-        } elseif ($request->filled('amount_paid')) {
-            $amountPaid = (float) $validated['amount_paid'];
+        // Only Admin can modify payment status or peso amount paid
+        if ($isAdmin && isset($validated['payment_status'])) {
+            $paymentStatus = $validated['payment_status'];
 
-            if ($amountPaid >= (float) $order->total_amount) {
-                $paymentStatus = 'Paid';
+            if ($paymentStatus === 'Paid') {
                 $amountPaid = (float) $order->total_amount;
-            } elseif ($amountPaid <= 0) {
-                $paymentStatus = 'Unpaid';
+            } elseif ($paymentStatus === 'Unpaid') {
                 $amountPaid = 0;
+            } elseif ($request->filled('amount_paid')) {
+                $amountPaid = (float) $validated['amount_paid'];
+
+                if ($amountPaid >= (float) $order->total_amount) {
+                    $paymentStatus = 'Paid';
+                    $amountPaid = (float) $order->total_amount;
+                } elseif ($amountPaid <= 0) {
+                    $paymentStatus = 'Unpaid';
+                    $amountPaid = 0;
+                }
             }
         }
 
@@ -137,6 +145,13 @@ class OrderController extends Controller
             'amount_paid' => $amountPaid,
             'proof_of_payment_path' => $imagePath,
         ]);
+
+        if (! $isAdmin) {
+            return redirect('/orders')->with(
+                'success',
+                "Order #{$order->id} delivery status updated to {$validated['status']}."
+            );
+        }
 
         $balance = max(0, (float) $order->total_amount - $amountPaid);
 

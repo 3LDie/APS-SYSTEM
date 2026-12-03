@@ -18,7 +18,7 @@
             <div class="flex justify-between items-center h-16">
                 <!-- Brand / Logo -->
                 <div class="flex items-center space-x-3">
-                    <a href="/dashboard" class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                    <a href="/" class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
                         <img src="{{ asset('images/APS-logo.webp') }}" alt="APS Logo" class="h-8 w-auto">
                         <span>APS Distribution</span>
                     </a>
@@ -26,10 +26,13 @@
 
                 <!-- Navigation Links & Staff Controls -->
                 <div class="flex items-center space-x-2">
-                    <a href="/dashboard" 
-                       class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('dashboard') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        Dashboard
-                    </a>
+                    @if(auth()->user()->isAdmin())
+                        <a href="/dashboard" 
+                           class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('dashboard') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            Dashboard
+                        </a>
+                    @endif
+
                     <a href="/orders" 
                        class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('orders*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         Orders
@@ -38,19 +41,25 @@
                        class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('delivery-log*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         Delivery Log
                     </a>
-                    <a href="/products" 
-                       class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('products*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        Inventory
-                    </a>
-                    <a href="/order-form" 
-                       class="ml-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-semibold shadow-sm transition">
-                        + New Order
-                    </a>
+
+                    @if(auth()->user()->isAdmin())
+                        <a href="/products" 
+                           class="px-3 py-2 rounded-md text-sm font-medium {{ request()->is('products*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            Inventory
+                        </a>
+                        <a href="/order-form" 
+                           class="ml-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-semibold shadow-sm transition">
+                            + New Order
+                        </a>
+                    @endif
 
                     @auth
                         <div class="ml-4 pl-4 border-l border-slate-700 flex items-center space-x-3">
                             <span class="text-xs font-semibold text-slate-300 hidden md:inline">
                                 👤 {{ Auth::user()->name }}
+                                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider {{ Auth::user()->isAdmin() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }}">
+                                    {{ Auth::user()->role }}
+                                </span>
                             </span>
                             <form method="POST" action="{{ route('logout') }}" class="inline">
                                 @csrf

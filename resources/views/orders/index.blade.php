@@ -7,21 +7,36 @@
         <div class="flex justify-between items-center mb-6">
             <div>
                 <h1 class="text-3xl font-bold text-gray-800">Farmer Orders & Distribution History</h1>
-                <p class="text-sm text-gray-500 mt-1">Manage delivery statuses, record partial/full payments, upload slips, and print official receipts.</p>
+                <p class="text-sm text-gray-500 mt-1">
+                    @if(auth()->user()->isAdmin())
+                        Manage delivery statuses, record partial/full payments, upload slips, and print official receipts.
+                    @else
+                        Update order delivery statuses, upload payment/delivery slips, and print official receipts.
+                    @endif
+                </p>
             </div>
-            <div class="flex items-center space-x-3">
-                <a href="{{ route('exports.orders') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow-sm transition">
-                    📥 Export Orders CSV
-                </a>
-                <a href="/order-form" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg shadow-sm transition">
-                    + Record New Order
-                </a>
-            </div>
+
+            @if(auth()->user()->isAdmin())
+                <div class="flex items-center space-x-3">
+                    <a href="{{ route('exports.orders') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow-sm transition">
+                        📥 Export Orders CSV
+                    </a>
+                    <a href="/order-form" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg shadow-sm transition">
+                        + Record New Order
+                    </a>
+                </div>
+            @endif
         </div>
 
         @if (session('success'))
             <div class="mb-4 p-4 bg-green-100 border border-green-300 text-green-800 rounded-lg font-medium">
                 {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="mb-4 p-4 bg-red-100 border border-red-300 text-red-800 rounded-lg font-medium">
+                {{ session('error') }}
             </div>
         @endif
 
@@ -98,7 +113,11 @@
                                             onclick="openPaymentModal({{ $order->id }}, '{{ $order->status }}', '{{ $order->payment_status }}', {{ $order->total_amount }}, {{ $order->amount_paid }})"
                                             class="text-xs bg-blue-50 text-blue-700 border border-blue-200 font-semibold px-2.5 py-1 rounded-md hover:bg-blue-100 transition inline-flex items-center space-x-1 whitespace-nowrap">
                                             <span>📷</span>
-                                            <span>{{ $order->proof_of_payment_path ? 'Update Payment' : 'Record Payment' }}</span>
+                                            @if(auth()->user()->isAdmin())
+                                                <span>{{ $order->proof_of_payment_path ? 'Update Payment' : 'Record Payment' }}</span>
+                                            @else
+                                                <span>{{ $order->proof_of_payment_path ? 'Update Slip' : 'Upload Slip' }}</span>
+                                            @endif
                                         </button>
                                     </div>
 
@@ -116,7 +135,7 @@
                                 <!-- Delivery Date -->
                                 <td class="p-4 text-gray-600 align-middle whitespace-nowrap">{{ $order->delivery_date }}</td>
 
-                                <!-- Inline Status Update + Partial Amount Box -->
+                                <!-- Inline Status Update + Admin-Only Partial Amount Box -->
                                 <td class="p-4 align-middle">
                                     <form action="{{ route('orders.updateStatus', $order->id) }}" method="POST" class="flex flex-wrap items-center gap-2">
                                         @csrf
@@ -127,25 +146,28 @@
                                             <option value="Delivered" {{ $order->status === 'Delivered' ? 'selected' : '' }}>Delivered</option>
                                             <option value="Cancelled" {{ $order->status === 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
                                         </select>
-                                        <select name="payment_status"
-                                                onchange="toggleInlinePartialInput(this, 'inline-partial-{{ $order->id }}')"
-                                                class="border border-gray-300 rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                            <option value="Unpaid" {{ $order->payment_status === 'Unpaid' ? 'selected' : '' }}>Unpaid</option>
-                                            <option value="Partial" {{ $order->payment_status === 'Partial' ? 'selected' : '' }}>Partial</option>
-                                            <option value="Paid" {{ $order->payment_status === 'Paid' ? 'selected' : '' }}>Paid</option>
-                                        </select>
 
-                                        <div id="inline-partial-{{ $order->id }}" class="{{ $order->payment_status === 'Partial' ? 'flex' : 'hidden' }} items-center">
-                                            <input type="number"
-                                                   step="0.01"
-                                                   min="0"
-                                                   max="{{ $order->total_amount }}"
-                                                   name="amount_paid"
-                                                   value="{{ $order->amount_paid > 0 ? $order->amount_paid : '' }}"
-                                                   placeholder="₱ Paid"
-                                                   title="Enter Partial Amount Paid (₱)"
-                                                   class="w-24 border border-amber-400 bg-amber-50 rounded-md px-2 py-1.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                        </div>
+                                        @if(auth()->user()->isAdmin())
+                                            <select name="payment_status"
+                                                    onchange="toggleInlinePartialInput(this, 'inline-partial-{{ $order->id }}')"
+                                                    class="border border-gray-300 rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                                <option value="Unpaid" {{ $order->payment_status === 'Unpaid' ? 'selected' : '' }}>Unpaid</option>
+                                                <option value="Partial" {{ $order->payment_status === 'Partial' ? 'selected' : '' }}>Partial</option>
+                                                <option value="Paid" {{ $order->payment_status === 'Paid' ? 'selected' : '' }}>Paid</option>
+                                            </select>
+
+                                            <div id="inline-partial-{{ $order->id }}" class="{{ $order->payment_status === 'Partial' ? 'flex' : 'hidden' }} items-center">
+                                                <input type="number"
+                                                       step="0.01"
+                                                       min="0"
+                                                       max="{{ $order->total_amount }}"
+                                                       name="amount_paid"
+                                                       value="{{ $order->amount_paid > 0 ? $order->amount_paid : '' }}"
+                                                       placeholder="₱ Paid"
+                                                       title="Enter Partial Amount Paid (₱)"
+                                                       class="w-24 border border-amber-400 bg-amber-50 rounded-md px-2 py-1.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                            </div>
+                                        @endif
 
                                         <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-1.5 rounded-md text-xs transition whitespace-nowrap">
                                             Update
@@ -177,7 +199,9 @@
     <div id="paymentProofModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden items-center justify-center z-50">
         <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h3 id="modalOrderTitle" class="text-lg font-bold text-gray-800">Record Payment</h3>
+                <h3 id="modalOrderTitle" class="text-lg font-bold text-gray-800">
+                    {{ auth()->user()->isAdmin() ? 'Record Payment' : 'Upload Delivery / Payment Slip' }}
+                </h3>
                 <button type="button" onclick="closePaymentModal()" class="text-gray-400 hover:text-gray-600 font-bold text-xl">&times;</button>
             </div>
 
@@ -186,22 +210,24 @@
                 @method('PATCH')
                 <input type="hidden" name="status" id="modalDeliveryStatus">
 
-                <div class="mb-4">
-                    <label for="modalPaymentStatus" class="block text-sm font-semibold text-gray-700 mb-1.5">Payment Status</label>
-                    <select name="payment_status" id="modalPaymentStatus" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="Unpaid">Unpaid</option>
-                        <option value="Partial">Partial</option>
-                        <option value="Paid">Paid</option>
-                    </select>
-                </div>
+                @if(auth()->user()->isAdmin())
+                    <div class="mb-4">
+                        <label for="modalPaymentStatus" class="block text-sm font-semibold text-gray-700 mb-1.5">Payment Status</label>
+                        <select name="payment_status" id="modalPaymentStatus" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="Unpaid">Unpaid</option>
+                            <option value="Partial">Partial</option>
+                            <option value="Paid">Paid</option>
+                        </select>
+                    </div>
 
-                <div class="mb-4">
-                    <label for="modalAmountPaid" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                        Amount Paid (₱) <span id="modalTotalHint" class="text-xs font-normal text-gray-500"></span>
-                    </label>
-                    <input type="number" step="0.01" min="0" name="amount_paid" id="modalAmountPaid"
-                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
+                    <div class="mb-4">
+                        <label for="modalAmountPaid" class="block text-sm font-semibold text-gray-700 mb-1.5">
+                            Amount Paid (₱) <span id="modalTotalHint" class="text-xs font-normal text-gray-500"></span>
+                        </label>
+                        <input type="number" step="0.01" min="0" name="amount_paid" id="modalAmountPaid"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                @endif
 
                 <div class="mb-6">
                     <label for="proof_of_payment" class="block text-sm font-semibold text-gray-700 mb-1.5">Payment Slip / Receipt Image (JPG, PNG, WEBP)</label>
@@ -214,7 +240,7 @@
                         Cancel
                     </button>
                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-lg text-sm transition">
-                        Save Payment
+                        {{ auth()->user()->isAdmin() ? 'Save Payment' : 'Upload Slip' }}
                     </button>
                 </div>
             </form>
@@ -222,8 +248,11 @@
     </div>
 
     <script>
+        const isAdminUser = @json(auth()->user()->isAdmin());
+
         function toggleInlinePartialInput(selectEl, wrapperId) {
             const wrapper = document.getElementById(wrapperId);
+            if (!wrapper) return;
             const input = wrapper.querySelector('input');
 
             if (selectEl.value === 'Partial') {
@@ -246,17 +275,22 @@
             const totalHint = document.getElementById('modalTotalHint');
 
             form.action = `/orders/${orderId}/status`;
-            title.textContent = `Record Payment — Order #${orderId}`;
+            title.textContent = isAdminUser
+                ? `Record Payment — Order #${orderId}`
+                : `Upload Slip — Order #${orderId}`;
             statusInput.value = currentStatus;
-            paymentSelect.value = currentPaymentStatus === 'Unpaid' ? 'Paid' : currentPaymentStatus;
-            amountInput.max = totalAmount;
-            amountInput.value = currentPaymentStatus === 'Unpaid' ? totalAmount : amountPaid;
-            totalHint.textContent = `(Order Total: ₱${Number(totalAmount).toFixed(2)})`;
 
-            paymentSelect.onchange = function () {
-                if (this.value === 'Paid') amountInput.value = totalAmount;
-                if (this.value === 'Unpaid') amountInput.value = 0;
-            };
+            if (paymentSelect && amountInput && totalHint) {
+                paymentSelect.value = currentPaymentStatus === 'Unpaid' ? 'Paid' : currentPaymentStatus;
+                amountInput.max = totalAmount;
+                amountInput.value = currentPaymentStatus === 'Unpaid' ? totalAmount : amountPaid;
+                totalHint.textContent = `(Order Total: ₱${Number(totalAmount).toFixed(2)})`;
+
+                paymentSelect.onchange = function () {
+                    if (this.value === 'Paid') amountInput.value = totalAmount;
+                    if (this.value === 'Unpaid') amountInput.value = 0;
+                };
+            }
 
             modal.classList.remove('hidden');
             modal.classList.add('flex');

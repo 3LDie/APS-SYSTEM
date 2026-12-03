@@ -10,13 +10,41 @@ use App\Http\Controllers\ProfileController;
 use App\Models\Customer;
 use Illuminate\Support\Facades\Route;
 
-// Redirect root to login (or dashboard if already signed in)
+// Redirect root based on role (Admin -> Dashboard, Staff -> Orders)
 Route::get('/', function () {
-    return auth()->check() ? redirect('/dashboard') : redirect('/login');
+    if (! auth()->check()) {
+        return redirect('/login');
+    }
+
+    return auth()->user()->isAdmin()
+        ? redirect('/dashboard')
+        : redirect('/orders');
 });
 
-// Protected APS Distribution Staff Routes
+// Shared Routes (Accessible by BOTH Admin and Delivery Staff)
 Route::middleware(['auth'])->group(function () {
+    // Orders & Delivery Status Updates
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+
+    Route::get('/orders-ui', function () {
+        return redirect('/orders');
+    });
+
+    // Delivery Log Route
+    Route::get('/delivery-log', [DeliveryLogController::class, 'index'])->name('delivery-log.index');
+
+    // Invoice / Printable Receipt Route
+    Route::get('/invoices/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
+
+    // Breeze Profile Routes
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// Admin-Only Routes (Blocked for Staff)
+Route::middleware(['auth', 'admin'])->group(function () {
     // Executive Overview Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -26,45 +54,24 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/products/{product}', [ProductController::class, 'update'])->name('products.update');
     Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
-    // Customer Verification Route
+    // Customer Verification & Order Creation
     Route::get('/customers', function () {
         return Customer::all();
     });
-
-    // Order API & Dashboard Routes
-    Route::get('/orders', [OrderController::class, 'index']);
-    Route::post('/orders', [OrderController::class, 'store']);
-    Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-
-    // Livewire Container Views & UI Routes
+    Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
     Route::get('/order-form', function () {
         return view('order-form-container');
-    });
-
-    Route::get('/orders-ui', function () {
-        return redirect('/orders');
-    });
-
-    // Delivery Log Route
-    Route::get('/delivery-log', [DeliveryLogController::class, 'index']);
+    })->name('order-form');
 
     // Stock Procurement Route
     Route::get('/stock-procurement', function () {
         return view('stock-procurement-container');
-    });
-
-    // Invoice / Printable Receipt Route
-    Route::get('/invoices/{id}', [InvoiceController::class, 'show']);
+    })->name('stock-procurement');
 
     // CSV Financial & Inventory Exports
     Route::get('/exports/orders', [ExportController::class, 'ordersCsv'])->name('exports.orders');
     Route::get('/exports/inventory', [ExportController::class, 'inventoryCsv'])->name('exports.inventory');
     Route::get('/exports/procurements', [ExportController::class, 'procurementsCsv'])->name('exports.procurements');
-
-    // Breeze Staff Profile Routes
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 require __DIR__.'/auth.php';
